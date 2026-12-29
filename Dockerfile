@@ -133,6 +133,8 @@ COPY --from=builder /app/ardupilot/Tools/autotest/pysim /app/Tools/autotest/pysi
 # models: default parameters for ArduPlane frames etc. / locations.txt: for -L / swarminit.txt: for --swarm
 COPY --from=builder /app/ardupilot/Tools/autotest/models /app/Tools/autotest/models
 COPY --from=builder /app/ardupilot/Tools/autotest/locations.txt /app/ardupilot/Tools/autotest/swarminit.txt /app/Tools/autotest/
+# Additional parameter files of this repository (for --add-param-file)
+COPY params /app/params
 
 RUN chown nonroot:nonroot /app
 

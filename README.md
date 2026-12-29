@@ -142,6 +142,87 @@ docker exec -it ardupilot-sitl \
 
 ---
 
+## ジンバル付きで起動
+
+`sim_vehicle.py`に`-M`（`--mavlink-gimbal`）を付けてSITLのジンバルシミュレーターを有効にし、`--add-param-file`でジンバルの種類（`MNT1_TYPE 2`、Soloジンバル）を指定します。パラメータファイルは`params/gimbal-solo.parm`としてイメージに同梱しています。
+
+```sh
+docker exec -it ardupilot-sitl \
+  ./Tools/autotest/sim_vehicle.py \
+  --vehicle ArduCopter \
+  --frame X \
+  --custom-location 35.54863,139.78096,4.2,45 \
+  --no-rebuild \
+  --wipe-eeprom \
+  --mavlink-gimbal \
+  --add-param-file=params/gimbal-solo.parm \
+  --mavproxy-args="--out udp:host.docker.internal:14550 --state-basedir=/tmp/mavlink-sitl"
+```
+
+ジンバルの姿勢は`GIMBAL_DEVICE_ATTITUDE_STATUS`で配信されます。配信レートはMAVProxyのストリームレートと同じで、デフォルトは4Hzです。`--mavproxy-args`に`--streamrate 10`を追加すると10Hzになります。
+
+ArduPilotに含まれるサーボジンバル用のパラメータファイルも使用できます。この場合、`-M`は不要です。
+
+```sh
+  --add-param-file=Tools/autotest/default_params/copter-gimbal.parm \
+```
+
+| 構成 | 指定 | `MNT1_TYPE` | ロール・ピッチの報告 |
+| --- | --- | :---: | --- |
+| Soloジンバル | `-M` + `params/gimbal-solo.parm` | 2 | 水平基準 |
+| サーボジンバル | `Tools/autotest/default_params/copter-gimbal.parm` | 1 | 機体に対するサーボの角度（機体が傾くと値が変わる） |
+
+注意点
+
+- `-M`を付けると、MAVProxyが起動時に`Failed to load module: No module named 'gimbal'`を表示します。MAVLinkメッセージの配信には影響しません。
+- `-M`を付けた構成では、SITLのTCPポート5762へ接続しても応答がありません。（原因は未調査）
+
+上記は、ArduCopter V4.6.3 / V4.7.3で確認しています。
+
+---
+
+## ホストからSITLのTCPポートへ接続
+
+MAVProxyを経由せず、ホスト側のアプリケーションからSITLのTCPポート（5760）へ直接接続する場合の手順です。
+
+`compose.yaml`はポートを公開していないため、ポートを公開するサンプルファイルをコピーしてからコンテナを起動します。
+
+```sh
+cp compose.override.tcp.example.yaml compose.override.yaml
+docker compose up -d
+```
+
+`sim_vehicle.py`に`--no-mavproxy`を付けて起動します。
+
+```sh
+docker exec -it ardupilot-sitl \
+  ./Tools/autotest/sim_vehicle.py \
+  --vehicle ArduCopter \
+  --frame X \
+  --custom-location 35.54863,139.78096,4.2,45 \
+  --no-rebuild \
+  --wipe-eeprom \
+  --no-mavproxy
+```
+
+ホストからは`tcp:127.0.0.1:5760`で接続できます。
+
+注意点
+
+- SITLは、TCPポートに接続されるまで起動を待ちます。
+- ストリームを要求しないアプリケーションには、そのままでは`HEARTBEAT`しか届きません。配信レート（Hz）のパラメータを`--add-param-file`で指定してください。パラメータ名はArduPilotのバージョンで異なります。
+
+| ArduPilot | パラメータ（例） |
+| --- | --- |
+| 4.6 | `SR0_EXTRA1` / `SR0_EXTRA3` / `SR0_POSITION` |
+| 4.7 | `MAV1_EXTRA1` / `MAV1_EXTRA3` / `MAV1_POSITION` |
+
+- ポート番号は`5760 + 10 × インスタンス番号（--instance）`です。複数のインスタンスへ接続する場合は、`compose.override.yaml`の`ports`に行を追加してください。
+- サンプルは`127.0.0.1`にだけ公開します。ほかのマシンから接続させる場合は、信頼できるネットワークに限ってください。（MAVLinkには認証がありません）
+- Linux用のサンプル（`compose.override.linux.example.yaml`）と併用する場合は、両方の内容を1つの`compose.override.yaml`にまとめてください。
+
+---
+
 ## Dockerイメージのエクスポート
 
 以下のコマンドで、Dockerイメージをtar.gz形式でエクスポートできます。
