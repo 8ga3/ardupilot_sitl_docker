@@ -1,0 +1,2 @@
+# Solo gimbal simulated by SITL. Use together with sim_vehicle.py -M (--mavlink-gimbal).
+MNT1_TYPE 2

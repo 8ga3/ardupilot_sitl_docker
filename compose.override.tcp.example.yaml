@@ -1,0 +1,8 @@
+# Connect to SITL's TCP port from the host (without MAVProxy):
+# Copy this file to 'compose.override.yaml' to publish the SITL TCP port.
+# The port is bound to 127.0.0.1 so that it is not reachable from other machines.
+# Port = 5760 + 10 * <--instance>. Add a line per instance you run.
+services:
+  ardupilot-sitl:
+    ports:
+      - "127.0.0.1:5760:5760"
